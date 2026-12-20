@@ -155,3 +155,28 @@ def min_detectable_bias(n, q, target_power=0.80, sims=400, seed=11):
         else:
             hi = mid
     return hi
+
+
+def chi2_independence(table):
+    """Chi-square test of independence on a contingency table.
+
+    `table` is a list of rows of counts.  Returns (stat, df, p).
+    """
+    rows = len(table)
+    cols = len(table[0]) if rows else 0
+    n = sum(sum(r) for r in table)
+    if n == 0 or rows < 2 or cols < 2:
+        return float("nan"), 0, float("nan")
+
+    row_sums = [sum(r) for r in table]
+    col_sums = [sum(table[i][j] for i in range(rows)) for j in range(cols)]
+
+    stat = 0.0
+    for i in range(rows):
+        for j in range(cols):
+            expected = row_sums[i] * col_sums[j] / n
+            if expected > 0:
+                stat += (table[i][j] - expected) ** 2 / expected
+
+    df = (rows - 1) * (cols - 1)
+    return stat, df, chi2_sf(stat, df)

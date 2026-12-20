@@ -33,6 +33,13 @@ CSV output lands in `results/`.
 | 6 | CRT round-trip | sanity check only — cannot fail by construction |
 | 7 | Pollard rho baseline | measured `ops = c * sqrt(r)` on small curves |
 
+`leakage_test.py` runs separately and asks the question the table above
+circles: does any coordinate statistic carry information about the scalar?
+
+```sh
+python leakage_test.py 20000
+```
+
 ## Results
 
 **GCD and residue tests find nothing**, as expected. At 5000 points, with
@@ -82,6 +89,46 @@ scaling. Projected onto secp256k1:
 A coordinate statistic must leak ~128 bits of the scalar before the
 remaining work reaches even 2^64. Experiments 1–3 detect zero bits.
 
+**Scalar leakage: none detected.** 66 chi-square independence tests between
+features of `k` (`k mod {2,3,5,7,11}`, top bits) and features of `(x, y)`
+(`x mod q`, `y mod q`, `legendre(x)`, `gcd(x,y)>1`, top bits), over 20 000
+known-scalar points:
+
+```
+p < 0.05 uncorrected: 3   (expect ~3.3 by chance)
+surviving Benjamini-Hochberg: 0
+```
+
+With a positive control establishing the test is not blind — an observable
+equal to `k mod 7` a fraction of the time, noise otherwise:
+
+```
+leak = 5.00%   detection rate = 100%
+leak = 1.50%   detection rate =  85%
+leak = 1.00%   detection rate =  35%
+leak = 0.00%   detection rate =   2%
+```
+
+The tests would catch a leak of 1.5% of a single base-7 digit. They find
+zero. This is expected: GCD and divisibility are properties of the integer
+lift of a coordinate, and neither `P -> x(P)` nor `F_p -> Z` is a
+homomorphism, so there is no algebraic pullback to `k`. The only CRT-style
+attack on a discrete log is Pohlig-Hellman, which factors the *group order* —
+and secp256k1's `n` is prime with cofactor 1.
+
+**The structure that does exist.** `p = 1 mod 3`, so the curve has CM by
+`Z[zeta_3]` and a six-element automorphism group: `(beta^i * x, +/- y)` for
+`i = 0,1,2`, each equal to `+/- lambda^i * P` (experiment 5 verifies this).
+Rho gains `sqrt(|Aut|)` on such a curve, so `sqrt(6) ~ 2.45`:
+
+```
+2^129.4  ->  2^128.1
+```
+
+That is the complete inventory of known exploitable structure, and it is
+worth 1.3 bits. The GLV endomorphism is the speedup, not a weakness, and it
+has already been banked.
+
 ## Methodological notes
 
 Three things this version does that the original (`legacy/explorer_v1.py`)
@@ -121,6 +168,7 @@ structure-specific attacks.
 
 ```
 explorer.py             main entry point
+leakage_test.py         scalar-vs-coordinate independence tests + positive control
 stats_core.py           chi-square / normal tails, BH, power probe (stdlib only)
 rho_baseline.py         small-curve ECDLP: BSGS order finding + Pollard rho
 legacy/explorer_v1.py   original script, kept for the --allow-reuse comparison

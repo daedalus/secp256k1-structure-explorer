@@ -158,6 +158,59 @@ modulus product exceeds the value — that is the theorem, not a property of
 secp256k1. It would produce identical output for random integers. Kept as an
 implementation sanity check and labelled as one.
 
+## Two different elliptic-curve worlds
+
+The Birch and Swinnerton-Dyer conjecture is about elliptic curves, and so is
+this repository, but they are not about the same group. Worth stating
+plainly, because the conflation is easy to make in both directions.
+
+| | BSD | secp256k1 |
+|---|---|---|
+| Group | `E(Q)` | `E(F_p)` |
+| Structure | finitely generated, free part + torsion | finite cyclic, prime order |
+| "Rank" | free rank — what BSD computes | does not exist; every point is torsion |
+| Relevant theorem | BSD (open / claimed) | Hasse's bound (proved, 1930s) |
+
+The finite-field analogue of the Riemann hypothesis is Hasse's bound,
+`|#E(F_p) - (p+1)| <= 2*sqrt(p)`. That is what pins the group order, and it
+is what `point_order_multiple` in `rho_baseline.py` searches over. The
+square root in the `2^129.4` figure is Hasse's, and it has been a theorem
+since the 1930s. `hasse_check.py` verifies this rather than asserting it:
+
+```sh
+python hasse_check.py
+```
+
+It checks the bound on secp256k1 itself (`|t|/sqrt(p) = 1.2708`, against an
+allowed 2), confirms `N` is prime with cofactor 1 so that `E(F_p)` is cyclic
+and free rank 0, and re-checks the bound on small curves whose orders are
+found independently by BSGS.
+
+### The one place rank theory did meet the ECDLP
+
+Not a distant connection: Silverman's *xedni calculus* lifts points from
+`F_p` to `Q` and builds an elliptic curve over `Q` through them — if the
+lifted points are linearly dependent, the ECDLP is solved. Dependency is
+exactly a statement about the Mordell-Weil rank of the lifted curve.
+
+It fails anyway, and a proof of BSD does not revive it. The obstruction is
+heights, not unknown ranks: the odds against finding a suitable lifting are
+prohibitive, because the attack requires lifting an asymptotically
+increasing number of random points to rational points of bounded height.
+Knowing `rank = ord_{s=1} L(E,s)` tells you the rank of a curve you already
+have; it does not produce curves of small rank *and* small height through
+prescribed points.
+
+- J. H. Silverman, *The xedni calculus and the elliptic curve discrete
+  logarithm problem*, Des. Codes Cryptogr. 20 (2000).
+- M. J. Jacobson, N. Koblitz, J. H. Silverman, A. Stein, E. Teske,
+  *Analysis of the xedni calculus attack*, Des. Codes Cryptogr. 20 (2000),
+  41-64.
+- J. H. Silverman, J. Suzuki, *Elliptic curve discrete logarithms and the
+  index calculus*, ASIACRYPT 1998, LNCS 1514, 110-125.
+- J. H. Silverman, *Lifting and elliptic curve discrete logarithms*, SAC
+  2008, LNCS 5381, 82-102.
+
 ## Caveat
 
 Experiment 7 measures the *generic* bound. It is the floor any claimed break
@@ -169,6 +222,7 @@ structure-specific attacks.
 ```
 explorer.py             main entry point
 leakage_test.py         scalar-vs-coordinate independence tests + positive control
+hasse_check.py          verifies which curve world secp256k1 lives in
 stats_core.py           chi-square / normal tails, BH, power probe (stdlib only)
 rho_baseline.py         small-curve ECDLP: BSGS order finding + Pollard rho
 legacy/explorer_v1.py   original script, kept for the --allow-reuse comparison

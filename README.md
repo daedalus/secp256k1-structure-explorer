@@ -1,5 +1,7 @@
 # secp256k1 Arithmetic Structure Explorer
 
+I, Darío Clavijo can only take credit for prompting several LLMs to make this piece of work.
+
 Tests whether secp256k1 point coordinates differ measurably from uniform
 random integers in `[0, p)`.
 
